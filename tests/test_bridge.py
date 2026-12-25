@@ -131,9 +131,10 @@ else:
         with (cfg.parent/"removed").open("a") as out:
             print(a[9],file=out)
         sys.exit(0)
-    assert a[8:11] == ["-fit","send","-id"] and 0 < int(a[11]) < 2**63
+    assert a[8:10] == ["-fit","-id"] and 0 < int(a[10]) < 2**63
+    assert a[11:] == ["send", a[-1]] and Path(a[-1]).is_file()
     p = cfg.parent / ("received%d.jpg" % len(list(cfg.parent.glob("received*.id"))))
-    p.with_suffix(".id").write_text(a[11])
+    p.with_suffix(".id").write_text(a[10])
     p.write_bytes(Path(a[-1]).read_bytes())
 ''')
         exe.chmod(0o700)
@@ -190,6 +191,33 @@ else:
         with self.assertRaisesRegex(bridge.Problem, "Pairing failed"):
             self.check("test")
         self.assertFalse((self.root / "frame.json").exists())
+
+    def test_failed_test_reuses_pairing_and_retries_once(self):
+        offline = self.root / "offline"
+        offline.touch()
+        with self.assertRaisesRegex(bridge.Problem, "Local transfer"):
+            self.check("test")
+        self.assertTrue((self.root / "frame.json").exists())
+        del self.opts["friend_code"]
+        offline.unlink()
+        self.assertEqual(self.check("test"), 1)
+        self.assertEqual(self.check("test"), 0)
+        self.assertEqual(len(list(self.root.glob("received*.jpg"))), 1)
+
+    def test_transfer_errors_keep_frame_details_private(self):
+        for error, expected in (
+            (b"mdns: no matching service answered", "discovery"),
+            (b"could not be reached on the local network: refused", "LAN"),
+            (b"sending photo.jpg: error", "delivery"),
+            (b"config: invalid", "pairing"),
+            (b"stat -id: no such file or directory", "client error"),
+        ):
+            result = subprocess.CompletedProcess([], 1, stderr=b"PrivateFrame 12345678 " + error)
+            with self.subTest(error=error), patch.object(subprocess, "run", return_value=result):
+                with self.assertRaisesRegex(bridge.Problem, expected) as caught:
+                    bridge.send(self.root / "frame.json", b"test", 42)
+                self.assertNotIn("PrivateFrame", str(caught.exception))
+                self.assertNotIn("12345678", str(caught.exception))
 
     def test_bad_previews_do_not_block(self):
         self.server.rows = [row(n) for n in range(1,13)]

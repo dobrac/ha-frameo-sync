@@ -302,11 +302,28 @@ class GoogleAlbum:
         return encode_jpeg(self.fetch(item + "=w2560-h2560"))
 
 
+def transfer_error(stderr):
+    # Never include raw CLI output in logs. It can contain private frame details.
+    if b"no frame is paired yet" in stderr:
+        return "No paired frame in the saved configuration."
+    if b"config:" in stderr or b"no default frame" in stderr or b"no frame named" in stderr:
+        return "Could not load the saved Frameo pairing. Check your backup."
+    if b"mdns: no matching service answered" in stderr:
+        return "The paired frame did not answer discovery. Check frame power and multicast DNS."
+    if b"mdns:" in stderr:
+        return "Local discovery failed. Check multicast support on Home Assistant's network."
+    if b"could not be reached on the local network" in stderr:
+        return "Could not connect to the frame over the LAN. Check Wi-Fi isolation and pairing."
+    if b"sending " in stderr:
+        return "Connected to the frame but delivery was not confirmed. Check the frame before retrying."
+    return "Frameo client error. Check the app version and temporary storage."
+
+
 def client(config, *args):
     try:
         proc = subprocess.run(
             ["unframeo", "-config", str(config), "-timeout", "90s", *args],
-            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
             timeout=100, check=False,
             env={"PATH": os.environ["PATH"], "HOME": str(config.parent), "USER": "HomeAssistant"})
     except subprocess.TimeoutExpired:
@@ -318,7 +335,7 @@ def client(config, *args):
             raise Problem("Management permission failed. Retry authorize while at the frame.")
         if "delete" in args:
             raise Problem("Deletion unconfirmed. History retained. Check management permission and LAN.")
-        raise Problem("Local transfer failed. Check frame power, multicast discovery and pairing.")
+        raise Problem("Local transfer failed. " + transfer_error(proc.stderr))
 
 
 def pair(root, code):
@@ -342,7 +359,8 @@ def send(config, jpeg, media_id):
     with tempfile.TemporaryDirectory() as work:
         path = Path(work) / "photo.jpg"
         path.write_bytes(jpeg)
-        client(config, *LOCAL, "-fit", "send", "-id", str(media_id), str(path))
+        # unframeo treats every argument after "send" as a file or URL.
+        client(config, *LOCAL, "-fit", "-id", str(media_id), "send", str(path))
 
 
 def identity(config):

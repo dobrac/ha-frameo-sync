@@ -24,4 +24,27 @@ WORKDIR /app
 COPY bridge.py ./
 ENV PYTHONDONTWRITEBYTECODE=1
 RUN python3 -c "import bridge" && test -x /usr/local/bin/unframeo
+
+# Exercise the real CLI parser with no network, credentials or paired frame.
+# The client validates all send arguments before looking up the frame.
+RUN --network=none python3 - <<'PY'
+import io, json, secrets, tempfile
+from pathlib import Path
+from PIL import Image
+import bridge
+
+with tempfile.TemporaryDirectory() as work:
+    config = Path(work) / "unpaired.json"
+    config.write_text(json.dumps({"private_key": secrets.token_hex(32)}))
+    jpeg = io.BytesIO()
+    Image.new("RGB", (16, 16)).save(jpeg, "JPEG")
+    try:
+        bridge.send(config, jpeg.getvalue(), 2**63 - 1)
+    except bridge.Problem as error:
+        if "No paired frame" not in str(error):
+            raise
+    else:
+        raise RuntimeError("Unexpected success without a paired frame")
+PY
+
 CMD ["python3","-u","/app/bridge.py"]

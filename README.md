@@ -51,6 +51,6 @@ docker run --rm --network none frameo-sync:test unframeo help
 
 ## License and dependencies
 
-GPL-3.0-or-later. See [LICENSE](LICENSE) and [NOTICE](synology_frameo/NOTICE). The image includes the separate [unframeo CLI](https://github.com/borje/unframeo/tree/4c5815eb314e1fde80805724b7bf7db506bc24b5). Each image ships the matching application source, vendored Go dependencies, build recipe and upstream notices in `/usr/share/frameo-sync/source.tar.gz`. Extract them with `docker run --rm --network none ghcr.io/dobrac/ha-frameo-sync:0.4.0 cat /usr/share/frameo-sync/source.tar.gz > source.tar.gz`, substituting the desired version.
+GPL-3.0-or-later. See [LICENSE](LICENSE) and [NOTICE](synology_frameo/NOTICE). The image includes the separate [unframeo CLI](https://github.com/borje/unframeo/tree/4c5815eb314e1fde80805724b7bf7db506bc24b5). Each image ships the matching application source, vendored Go dependencies, build recipe and upstream notices in `/usr/share/frameo-sync/source.tar.gz`. Extract them with `docker run --rm --network none ghcr.io/dobrac/ha-frameo-sync:0.4.1 cat /usr/share/frameo-sync/source.tar.gz > source.tar.gz`, substituting the desired version.
 
 Independent project. Frameo, Google, Synology and Home Assistant are trademarks of their respective owners.

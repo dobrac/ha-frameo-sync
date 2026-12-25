@@ -81,6 +81,7 @@ If your Home Assistant version uses older names, select **Write data to add-on s
 | DSM login or missing cookie | Verify share expiry, the link password and the direct Photos URL. DSM changes can affect this unofficial API. |
 | No usable image | Let Photos finish indexing and generating XL previews. Check with an ordinary JPEG. |
 | Pairing failed | Confirm internet access and generate a fresh friend code on the intended frame. |
+| Immediate local transfer failure in 0.4.0 | Update in place to 0.4.1 or later. Leave the album in test mode and start the app again. The saved pairing and history are reused. |
 | Paired but delivery failed | Check Wi-Fi client isolation and multicast DNS between HA and the frame. The app uses host networking for mDNS. If you have separate VLANs, test on the same subnet first. |
 | No management prompt | Check the log for a complete album scan. Confirm local discovery and pairing, restart authorize and watch the frame. The installed firmware must support management. |
 | No removals | Check for mirror mode, pending uploads, missing XL previews, the grace period, DSM count errors, or uploads made before v0.2.0. A changed pairing file blocks removal of earlier uploads. |
