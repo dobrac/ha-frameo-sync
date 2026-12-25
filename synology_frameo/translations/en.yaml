@@ -1,0 +1,28 @@
+configuration:
+  album_url:
+    name: Synology Photos album link
+    description: Optional. Use the direct HTTPS link ending in /mo/sharing/CODE. Treat it as a secret.
+  google_album_url:
+    name: Google Photos album link
+    description: Optional. Use a link-shared album that opens signed out. Anyone with this URL can view the album.
+  google_mode:
+    name: Google Photos mode
+    description: Preview checks the album. Test sends one photo. Sync adds. Authorize requests permission. Mirror also removes tracked copies.
+  album_password:
+    name: Album link password
+    description: Optional password for a protected share. Never enter your DSM account password.
+  friend_code:
+    name: Frameo friend code
+    description: Enter the code from Add friend for the first pairing. Clear it after pairing.
+  mode:
+    name: Synology mode
+    description: Preview checks the album. Test sends one photo. Sync only adds. Authorize requests permission on the frame. Mirror also deletes removed photos.
+  interval_minutes:
+    name: Minutes between checks
+    description: Set to zero for Home Assistant triggers only in sync or mirror mode.
+  batch_size:
+    name: Maximum uploads per album per check
+    description: Applies to existing photos as well as future additions.
+  delete_grace_minutes:
+    name: Minutes to wait before deletion
+    description: Mirror requires at least two complete album checks this far apart. Deletion on the frame is permanent.

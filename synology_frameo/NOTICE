@@ -1,0 +1,10 @@
+Frameo Sync is an independent community project licensed under GPL-3.0-or-later.
+No affiliation with or endorsement by Frameo, Synology, Google or Home Assistant is implied.
+
+This image includes the separate unframeo program by its upstream contributors.
+Source https://github.com/borje/unframeo/tree/4c5815eb314e1fde80805724b7bf7db506bc24b5
+The accompanying source archive includes upstream LICENSE and NOTICE, vendored
+dependencies, the bridge and Dockerfile. The upstream project passes along
+the opensdg author's request to avoid commercial use. See the upstream NOTICE.
+
+Source and build instructions https://github.com/dobrac/ha-frameo-sync

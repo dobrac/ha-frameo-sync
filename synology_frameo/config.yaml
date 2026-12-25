@@ -1,0 +1,30 @@
+name: Synology and Google Photos to Frameo
+slug: synology_frameo
+description: Sync Synology Photos, Google Photos or both to Frameo with optional removal.
+version: "0.4.0"
+url: https://github.com/dobrac/ha-frameo-sync
+image: ghcr.io/dobrac/ha-frameo-sync
+map:
+  - type: app_config
+    read_only: true
+arch: [aarch64, amd64]
+startup: application
+boot: manual
+host_network: true
+stdin: true
+options:
+  mode: preview
+  google_mode: preview
+  interval_minutes: 15
+  batch_size: 10
+  delete_grace_minutes: 15
+schema:
+  album_url: "password?"
+  google_album_url: "password?"
+  google_mode: "list(preview|test|sync|authorize|mirror)"
+  album_password: "password?"
+  friend_code: "password?"
+  mode: "list(preview|test|sync|authorize|mirror)"
+  interval_minutes: "int(0,1440)"
+  batch_size: "int(1,100)"
+  delete_grace_minutes: "int(1,10080)"

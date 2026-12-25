@@ -1,0 +1,13 @@
+# Optional. Paste as a single automation via Edit in YAML.
+# Use mode sync or mirror and interval_minutes 0 for this schedule alone.
+alias: Sync active photo albums to Frameo at 9am
+triggers:
+  - trigger: time
+    at: "09:00:00"
+actions:
+  - action: hassio.app_stdin
+    data:
+      app: 409b81ba_synology_frameo
+      input:
+        command: sync
+mode: single

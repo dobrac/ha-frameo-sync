@@ -1,0 +1,115 @@
+name: Build and publish
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frameo-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/dobrac/ha-frameo-sync
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-pil python3-yaml
+      - id: version
+        run: |
+          /usr/bin/python3 scripts/check.py >> "$GITHUB_OUTPUT"
+          /usr/bin/python3 -m unittest discover -s tests -v
+
+  build:
+    needs: test
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    env:
+      ARCH: ${{ matrix.arch }}
+      VERSION: ${{ needs.test.outputs.version }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Build and smoke-test the native image
+        run: |
+          set -euo pipefail
+          tag="$IMAGE:sha-$GITHUB_SHA-$ARCH"
+          docker buildx build --platform "linux/$ARCH" --load --provenance=false \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            -t "$tag" synology_frameo
+          test "$(docker image inspect "$tag" --format '{{.Architecture}}')" = "$ARCH"
+          docker run --rm --network none "$tag" python3 -c 'import bridge, sqlite3, PIL'
+          docker run --rm --network none "$tag" unframeo help > help.txt 2>&1 || cat help.txt
+          grep -q 'permission' help.txt
+          grep -q -- '-id' help.txt
+          docker run --rm --network none "$tag" tar -tzf /usr/share/frameo-sync/source.tar.gz > files.txt
+          grep -q 'unframeo/NOTICE' files.txt
+          grep -q 'unframeo/vendor/modules.txt' files.txt
+      - name: Push the tested image
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'dobrac/ha-frameo-sync'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:sha-$GITHUB_SHA-$ARCH"
+
+  publish:
+    needs: [test, build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.repository == 'dobrac/ha-frameo-sync'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    env:
+      VERSION: ${{ needs.test.outputs.version }}
+    steps:
+      - name: Publish the version Home Assistant requests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" \
+            "$IMAGE:sha-$GITHUB_SHA-amd64" "$IMAGE:sha-$GITHUB_SHA-arm64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION" --raw > manifest.json
+          jq -e '([.manifests[].platform.architecture] | sort) == ["amd64","arm64"]' manifest.json
+      - name: Verify the image is accessible without GitHub credentials
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          for attempt in 1 2 3; do
+            if docker manifest inspect "$IMAGE:$VERSION" > public.json; then
+              jq -e '([.manifests[].platform.architecture] | sort) == ["amd64","arm64"]' public.json
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Check visibility under GitHub Packages > ha-frameo-sync > Package settings. Set it to Public, then rerun the failed job."
+          exit 1
